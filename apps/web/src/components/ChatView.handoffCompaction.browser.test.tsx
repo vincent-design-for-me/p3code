@@ -45,6 +45,7 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
 }));
 
 const CLAUDE = ProviderInstanceId.make("claudeAgent");
+const COMPACT_CHIP = "Compact 250k tokens of history before sending";
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 
 /** A Claude thread whose 250k-token context went cold long ago, with its native thread kept for handoff. */
@@ -98,6 +99,7 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   });
   await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
   const compactAndSend = page.getByRole("button", { name: "Compact and send" });
+  await page.getByRole("button", { name: COMPACT_CHIP }).click();
   await expect.element(compactAndSend).toBeVisible();
 
   await page.getByRole("button", { name: "Claude Opus 4.6", exact: true }).click();
@@ -125,6 +127,49 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   expect(messages()).toEqual([sent]);
 });
 
+it("keeps the history of a cold Claude thread on a plain send; the chip arms compaction", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1280, 800);
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  const thread = coldClaudeThread("thread-claude-kept");
+  using _environment = installFakeEnvironment([thread], {
+    acceptCommands: true,
+    providers: [CLAUDE_PROVIDER],
+  });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
+  const chip = page.getByRole("button", { name: COMPACT_CHIP });
+  const compactAndSend = page.getByRole("button", { name: "Compact and send" });
+  await expect.element(chip).toBeVisible();
+  await expect.element(compactAndSend).not.toBeInTheDocument();
+  await chip.click();
+  await expect.element(compactAndSend).toBeVisible();
+  await chip.click();
+  await expect.element(compactAndSend).not.toBeInTheDocument();
+
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await userEvent.type(editor, "keep going");
+  await userEvent.keyboard("{Enter}");
+
+  const texts = () =>
+    dispatchedCommands().flatMap((command) =>
+      command.type === "message.dispatch" ? [command.text] : [],
+    );
+  await vi.waitFor(() => expect(texts()).toContain("keep going"));
+  expect(texts()).toEqual(["keep going"]);
+});
+
 it("drops the compact offer on a cold Claude thread while /clear is armed", async () => {
   // At phone width, dismissing the fresh-session notice collapses the composer and hides the chip.
   const viewport = { width: window.innerWidth, height: window.innerHeight };
@@ -148,9 +193,10 @@ it("drops the compact offer on a cold Claude thread while /clear is armed", asyn
     router: false,
   });
   await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
-  const chip = page.getByRole("button", { name: "Compact 250k tokens of history before sending" });
+  const chip = page.getByRole("button", { name: COMPACT_CHIP });
   const compactAndSend = page.getByRole("button", { name: "Compact and send" });
   await expect.element(chip).toBeVisible();
+  await chip.click();
   await expect.element(compactAndSend).toBeVisible();
 
   const editor = page.getByTestId("composer-editor");
