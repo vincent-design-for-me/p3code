@@ -26,7 +26,7 @@ import {
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
-import { makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
+import { isFullClaudeReading, makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
@@ -74,6 +74,7 @@ const CAPABILITIES_PROBE_TTL = Duration.minutes(5);
 const withoutUsage = (capabilities: ClaudeCapabilitiesProbe): ClaudeCapabilitiesProbe => {
   const result = { ...capabilities };
   delete result.usage;
+  delete result.usageError;
   return result;
 };
 
@@ -189,7 +190,18 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       },
       {
         scopedLimitNames,
-        onUsageLimits: (update) => snapshot.applyUsageLimits(update),
+        // Replacing a healthy probe would drop its spend and reset-credit rows; a failed one has none.
+        onUsageLimits: (update) =>
+          snapshot.getSnapshot.pipe(
+            Effect.flatMap((current) =>
+              snapshot.applyUsageLimits(
+                current.usageLimits?.unavailable?.reason === "probeFailed" &&
+                  isFullClaudeReading(update)
+                  ? { ...update, complete: true }
+                  : update,
+              ),
+            ),
+          ),
         onSessionInit: (cwd) => Queue.offer(workspaceRescans, cwd).pipe(Effect.asVoid),
         modelCatalog,
         routeModelCatalog: modelRoutes.route,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { claudeRateLimitEventToUpdate, claudeUsageResponseToLimits } from "./claudeUsageLimits.ts";
+import {
+  claudeRateLimitEventToUpdate,
+  claudeUsageResponseToLimits,
+  isFullClaudeReading,
+} from "./claudeUsageLimits.ts";
 
 const checkedAt = "2026-07-18T10:00:00.000Z";
 const noNames = { overageIncluded: undefined } as const;
@@ -283,5 +287,39 @@ describe("claudeRateLimitEventToUpdate", () => {
         },
       ],
     });
+  });
+
+  it("reads every bucket from unifiedWindows when the top-level utilization is absent", () => {
+    // Shape emitted by Claude Code 2.1.332.
+    const event = {
+      status: "allowed",
+      resetsAt: 1_795_958_400,
+      rateLimitType: "five_hour",
+      overageStatus: "rejected",
+      unifiedWindows: {
+        five_hour: { utilization: 0.75, resetsAt: 1_795_958_400, status: "allowed" },
+        seven_day: { utilization: 0.5, resetsAt: 1_796_176_800, status: "allowed" },
+        seven_day_overage_included: {
+          utilization: 0.25,
+          resetsAt: 1_796_176_800,
+          status: "allowed",
+        },
+      },
+    } as never;
+    const update = claudeRateLimitEventToUpdate(event, { overageIncluded: "Fable" });
+    expect(update?.windows.map(({ id, usedPercent }) => ({ id, usedPercent }))).toEqual([
+      { id: "five_hour", usedPercent: 75 },
+      { id: "seven_day", usedPercent: 50 },
+      { id: "seven_day_fable", usedPercent: 25 },
+    ]);
+    expect(isFullClaudeReading(update!)).toBe(true);
+    expect(
+      isFullClaudeReading(
+        claudeRateLimitEventToUpdate(
+          { status: "allowed", rateLimitType: "seven_day", utilization: 0.5 },
+          noNames,
+        )!,
+      ),
+    ).toBe(false);
   });
 });

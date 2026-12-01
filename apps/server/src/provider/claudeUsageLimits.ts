@@ -163,24 +163,55 @@ function makeWindow(
   };
 }
 
+function streamedWindow(
+  type: string,
+  utilization: unknown,
+  resetsAtEpoch: unknown,
+  names: ClaudeScopedLimitNames,
+): ServerProviderUsageWindow | undefined {
+  if (typeof utilization !== "number" || !Number.isFinite(utilization)) return undefined;
+  const usedPercent = utilization * 100;
+  const resetsAt = isoFromEpochSeconds(
+    typeof resetsAtEpoch === "number" ? resetsAtEpoch : undefined,
+  );
+  if (type in WINDOWS) return makeWindow(type, usedPercent, resetsAt);
+  if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
+    return scopedWindow(names.overageIncluded, usedPercent, resetsAt);
+  }
+  return undefined;
+}
+
+/**
+ * Newer CLIs report every bucket under `unifiedWindows` and leave the top-level
+ * `utilization` unset; the SDK typings we pin do not declare it yet.
+ */
+function readUnifiedWindows(info: SDKRateLimitInfo): ReadonlyArray<[string, unknown]> {
+  const raw = (info as { readonly unifiedWindows?: unknown }).unifiedWindows;
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw) ? Object.entries(raw) : [];
+}
+
 /** Stream utilization is 0-1. Drop unnamed overage buckets until probed to avoid unreconcilable rows. */
 export function claudeRateLimitEventToUpdate(
   info: SDKRateLimitInfo,
   names: ClaudeScopedLimitNames,
 ): ProviderUsageLimitsUpdate | undefined {
+  const windows = new Map<string, ServerProviderUsageWindow>();
+  for (const [type, entry] of readUnifiedWindows(info)) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { utilization, resetsAt } = entry as { utilization?: unknown; resetsAt?: unknown };
+    const window = streamedWindow(type, utilization, resetsAt, names);
+    if (window) windows.set(window.id, window);
+  }
   const type: string | undefined = info.rateLimitType;
-  if (!type || typeof info.utilization !== "number") {
-    return undefined;
-  }
-  const usedPercent = info.utilization * 100;
-  const resetsAt = isoFromEpochSeconds(info.resetsAt);
-  if (type in WINDOWS) {
-    return { windows: [makeWindow(type, usedPercent, resetsAt)] };
-  }
-  if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
-    return { windows: [scopedWindow(names.overageIncluded, usedPercent, resetsAt)] };
-  }
-  return undefined;
+  const topLevel = type ? streamedWindow(type, info.utilization, info.resetsAt, names) : undefined;
+  if (topLevel) windows.set(topLevel.id, topLevel);
+  return windows.size > 0 ? { windows: [...windows.values()] } : undefined;
+}
+
+/** A streamed reading with both plan windows can stand in for a failed `get_usage` probe. */
+export function isFullClaudeReading(update: ProviderUsageLimitsUpdate): boolean {
+  const ids = new Set(update.windows.map((window) => window.id));
+  return Object.keys(WINDOWS).every((id) => ids.has(id));
 }
 
 /** get_usage percentages are already 0-100. */
