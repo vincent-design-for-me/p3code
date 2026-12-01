@@ -16,7 +16,6 @@ const CLAUDEAGENT = ProviderDriverKind.make("claudeAgent");
 const OPENCODE = ProviderDriverKind.make("opencode");
 const CURSOR = ProviderDriverKind.make("cursor");
 const CODEX = ProviderDriverKind.make("codex");
-const ANTIGRAVITY = ProviderDriverKind.make("antigravity");
 
 function window(
   id: string,
@@ -115,45 +114,6 @@ describe("modelQuotaWindows", () => {
     const zen = modelQuotaWindows(OPENCODE, windows, "opencode/kimi");
     expect(ids(zen.current)).toEqual(["zen"]);
     expect(ids(zen.other)).toEqual(["go_weekly"]);
-  });
-
-  describe(ANTIGRAVITY, () => {
-    const summary = [
-      window("gemini-5h", "session"),
-      window("gemini-weekly", "weekly"),
-      window("gemini-argon-5h", "session"),
-      window("3p-5h", "session"),
-    ];
-
-    it("meters Gemini, Argon, and shared Claude/GPT buckets apart", () => {
-      const gemini = modelQuotaWindows(ANTIGRAVITY, summary, "gemini-3.1-pro");
-      expect(ids(gemini.current)).toEqual(["gemini-5h", "gemini-weekly"]);
-      expect(ids(gemini.other)).toEqual(["gemini-argon-5h", "3p-5h"]);
-      expect(ids(modelQuotaWindows(ANTIGRAVITY, summary, "gemini-argon-pro").current)).toEqual([
-        "gemini-argon-5h",
-      ]);
-      expect(ids(modelQuotaWindows(ANTIGRAVITY, summary, "claude-sonnet-4-6").current)).toEqual([
-        "3p-5h",
-      ]);
-    });
-
-    it("falls back to Gemini quotas when no Argon or Carbon bucket is reported", () => {
-      const older = [window("gemini-quota", "other"), window("claude-quota", "other")];
-      expect(ids(modelQuotaWindows(ANTIGRAVITY, older, "gemini-carbon-pro").current)).toEqual([
-        "gemini-quota",
-      ]);
-    });
-
-    it("keeps per-model Claude and GPT quotas apart and reads hub-prefixed ids", () => {
-      const older = [window("claude-quota", "other"), window("gpt-quota", "other")];
-      expect(ids(modelQuotaWindows(ANTIGRAVITY, older, "ag/gpt-oss-120b").current)).toEqual([
-        "gpt-quota",
-      ]);
-    });
-
-    it("lets an alias spend every bucket", () => {
-      expect(modelQuotaWindows(ANTIGRAVITY, summary, "fast").current).toHaveLength(4);
-    });
   });
 
   it("keeps only unscoped windows current without a model", () => {

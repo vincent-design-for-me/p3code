@@ -3,7 +3,7 @@ import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
-import { antigravityWindowLimitsModel, remainingPercent } from "@t3tools/shared/usageLimits";
+import { remainingPercent } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg } from "gt-react";
 
@@ -37,39 +37,7 @@ const CLAUDE_SCOPED_PREFIX = "seven_day_";
 // Mirrors the server's claudeUsageLimits windowLimitsModel, which names scoped windows this way.
 const claudeScopeToken = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
-function antigravityGeminiVariant(id: string): "argon" | "carbon" | "gemini" | null {
-  if (!id.startsWith("gemini")) return null;
-  return id.includes("argon") ? "argon" : id.includes("carbon") ? "carbon" : "gemini";
-}
-
-function antigravityMeters<W extends QuotaWindowLike>(
-  window: W,
-  windows: readonly W[],
-  model: string,
-): boolean {
-  const base = model.slice(model.lastIndexOf("/") + 1).toLowerCase();
-  const variant = antigravityGeminiVariant(base);
-  // Older accounts report a Gemini quota with no Argon or Carbon buckets; those models spend it.
-  if (
-    (variant === "argon" || variant === "carbon") &&
-    antigravityGeminiVariant(window.id) === "gemini" &&
-    !windows.some((candidate) => antigravityGeminiVariant(candidate.id) === variant)
-  ) {
-    return true;
-  }
-  if (!antigravityWindowLimitsModel(window, model)) return false;
-  // Per-model quotas from older accounts meter Claude and GPT apart; "3p-" buckets are shared.
-  const family = /^(claude|gpt)-/.exec(window.id)?.[1];
-  const modelFamily = /^(claude|gpt)/.exec(base)?.[1];
-  return family === undefined || modelFamily === undefined || family === modelFamily;
-}
-
-function meters<W extends QuotaWindowLike>(
-  driver: Driver,
-  window: W,
-  windows: readonly W[],
-  model: string | null,
-): boolean {
+function meters(driver: Driver, window: QuotaWindowLike, model: string | null): boolean {
   if (model === null) {
     // Without a model, only windows that name what they meter can be ruled out.
     return (
@@ -94,8 +62,6 @@ function meters<W extends QuotaWindowLike>(
       return true;
     case "opencode":
       return !window.id.startsWith("go_") || model.startsWith("opencode-go/");
-    case "antigravity":
-      return antigravityMeters(window, windows, model);
     default:
       return true;
   }
@@ -123,7 +89,7 @@ export function modelQuotaWindows<W extends QuotaWindowLike>(
   const current: W[] = [];
   const other: W[] = [];
   for (const window of shown) {
-    (meters(driver, window, shown, model) ? current : other).push(window);
+    (meters(driver, window, model) ? current : other).push(window);
   }
   return { current, other };
 }
