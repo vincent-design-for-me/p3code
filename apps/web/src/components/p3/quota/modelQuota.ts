@@ -14,6 +14,13 @@ import {
 } from "../../chat/ThreadDetailsUsage.logic";
 import { modelQuotaWindows } from "./modelQuotaWindows";
 
+/** Colors by room left, as upstream's `limitTone` does, so a healthy weekly window never reads as a warning. */
+export function quotaTone(remaining: number): "error" | "warning" | null {
+  if (remaining <= 10) return "error";
+  if (remaining <= 20) return "warning";
+  return null;
+}
+
 /** One quota row, whether an account's own window, a hub pool, or an HTTP quota source. */
 export interface QuotaEntry {
   readonly key: string;

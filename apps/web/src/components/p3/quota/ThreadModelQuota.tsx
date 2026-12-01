@@ -8,7 +8,7 @@ import { ProviderInstanceIcon } from "../../chat/ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { ThreadDetailsSection } from "../../chat/ThreadDetailsSection";
 import type { ThreadDetailsUsageInput } from "../../chat/ThreadDetailsUsage";
-import { type QuotaEntry, resolveModelQuota } from "./modelQuota";
+import { type QuotaEntry, quotaTone, resolveModelQuota } from "./modelQuota";
 import { quotaWindowLabel } from "./modelQuotaWindows";
 
 const SEGMENTS = Array.from({ length: 20 }, (_, index) => index);
@@ -132,8 +132,9 @@ function QuotaWindowCard({
 }) {
   const gt = useGT();
   const { remaining, pace } = entry;
+  const tone = quotaTone(remaining);
   const accent =
-    remaining <= 10 ? "bg-error" : entry.kind === "weekly" ? "bg-warning" : "bg-success";
+    tone === "error" ? "bg-error" : tone === "warning" ? "bg-warning" : "bg-foreground/70";
   const details = [
     gt("{label}: {left}% left", { label: name, left: remaining }),
     pace === null
@@ -156,11 +157,11 @@ function QuotaWindowCard({
             aria-hidden
             className={cn(
               "size-2 rounded-full border-2",
-              remaining <= 10
+              tone === "error"
                 ? "border-error"
-                : entry.kind === "weekly"
+                : tone === "warning"
                   ? "border-warning"
-                  : "border-success",
+                  : "border-foreground/70",
             )}
           />
           <span className="truncate">{name}</span>

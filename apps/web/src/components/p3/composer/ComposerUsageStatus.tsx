@@ -8,7 +8,12 @@ import type { ReactElement, ReactNode } from "react";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { cn } from "../../../lib/utils";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
-import { type ModelQuota, type QuotaEntry, resolveModelQuota } from "../quota/modelQuota";
+import {
+  type ModelQuota,
+  type QuotaEntry,
+  quotaTone,
+  resolveModelQuota,
+} from "../quota/modelQuota";
 import { quotaWindowLabel, quotaWindowPeriod } from "../quota/modelQuotaWindows";
 import { type ActivityTurn, lastTurnActivity, type TurnActivity } from "./turnActivity";
 
@@ -268,18 +273,29 @@ function QuotaSummary({
       ) : (
         <>
           {primary.map((entry) => {
-            const low = entry.remaining <= 10;
+            const tone = quotaTone(entry.remaining);
             return (
               <span key={entry.key} className="inline-flex items-center gap-1">
                 <QuotaRing
                   remaining={entry.remaining}
                   className={
-                    low ? "text-error" : entry.kind === "weekly" ? "text-warning" : "text-success"
+                    tone === "error"
+                      ? "text-error"
+                      : tone === "warning"
+                        ? "text-warning"
+                        : "text-foreground/70"
                   }
                 />
                 {quotaWindowPeriod(entry, locale, m)}
                 <strong
-                  className={cn("font-semibold", low ? "text-error-foreground" : "text-foreground")}
+                  className={cn(
+                    "font-semibold",
+                    tone === "error"
+                      ? "text-error-foreground"
+                      : tone === "warning"
+                        ? "text-warning-foreground"
+                        : "text-foreground",
+                  )}
                 >
                   {formats.percent.format(entry.remaining / 100)}
                 </strong>
