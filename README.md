@@ -10,6 +10,8 @@
   <a href="https://github.com/vincent-design-for-me/p3code/releases/latest/download/P3-Code-arm64.dmg"><strong>Download for macOS (Apple Silicon)</strong></a>
   ·
   <a href="https://github.com/vincent-design-for-me/p3code/releases">All versions</a>
+  ·
+  <a href="#highlights">Highlights</a>
 </p>
 
 > **P3 Code is an unofficial fork of the [T3 Code](https://github.com/pingdotgg/t3code) source code.**
@@ -32,6 +34,46 @@ Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and a
   can sit next to an installed T3 Code without sharing a database.
 
 [Network calls](./docs/user/network-calls.md) lists everything that can still leave your machine.
+
+## Highlights
+
+### Your AI subscriptions, presented like premium cards
+
+The Usage page gives every provider account its own card, finished like a premium membership
+card. Each one shows your plan, how much is left, and when every limit resets. Claude's 5-hour
+and weekly windows sit side by side, and Codex shows the reset credits you have banked.
+
+<p align="center">
+  <img src="./assets/readme/limits-cards.png" width="880" alt="Codex and Claude subscription cards showing plan, usage left, and reset times" />
+</p>
+
+### A thinking-effort slider you can feel
+
+Choosing how hard a model thinks is one drag instead of a dropdown. The slider offers the levels
+the selected model supports, from Low up to Ultra, and its color deepens as you climb. Reaching
+the top lands with a burst of rings, and the bolt beside it switches on fast mode, so the composer
+pill reads like **6.2 Astra Ultra ⚡** at a glance.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/effort-slider-still.png" />
+    <img src="./assets/readme/effort-slider.gif" width="560" alt="Dragging the thinking-effort slider from High to Ultra, then turning fast mode on and off" />
+  </picture>
+</p>
+
+### A meteor shower while your agents work
+
+The banner at the top of the sidebar comes alive whenever an agent is working. Meteors streak
+across it, and the more threads are running at once, the faster and denser the shower falls.
+When everything is done, the sky goes still, so a glance tells you whether anything is still
+busy.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/meteor-shower-still.png" />
+    <img src="./assets/readme/meteor-shower.gif" width="420" alt="Meteors streaking across the sidebar banner while an agent is working" />
+  </picture>
+</p>
 
 ## Install on macOS
 
